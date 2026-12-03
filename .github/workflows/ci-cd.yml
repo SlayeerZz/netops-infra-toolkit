@@ -43,6 +43,22 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+      - name: Instalar Snyk CLI
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        uses: snyk/actions/setup@v1.0.0
+
+      - name: Analisis estatico con Snyk Code
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: snyk code test --severity-threshold=high
+
+      - name: Analisis de dependencias con Snyk
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: snyk test --dev --severity-threshold=high
+
       - name: Iniciar sesion en Docker Hub
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
