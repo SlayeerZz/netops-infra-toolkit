@@ -55,29 +55,102 @@ jobs:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: snyk test --dev --severity-threshold=high
 
+      - name: Ejecutar pruebas de aceptacion
+        run: |
+          docker run --rm netops-infra-toolkit:latest \
+            node scripts/acceptance.cjs
+
       - name: Iniciar sesion en Docker Hub
-        if: success() && github.event_name == 'push'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/develop'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
 
-      - name: Publicar imagen en Docker Hub
-        if: success() && github.event_name == 'push'
+      - name: Publicar imagen de desarrollo
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/develop'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
           IMAGE="$DOCKERHUB_USERNAME/netops-infra-toolkit"
 
-          if [ "$GITHUB_REF_NAME" = "develop" ]; then
-            TAG="develop"
-          else
-            TAG="latest"
-          fi
-
-          docker tag netops-infra-toolkit:latest "$IMAGE:$TAG"
+          docker tag netops-infra-toolkit:latest "$IMAGE:develop"
           docker tag netops-infra-toolkit:latest "$IMAGE:sha-$GITHUB_SHA"
 
-          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:develop"
           docker push "$IMAGE:sha-$GITHUB_SHA"
+
+      - name: Guardar imagen validada de produccion
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save -o production-image.tar netops-infra-toolkit:latest
+
+      - name: Almacenar imagen como artefacto
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-image
+          path: production-image.tar
+          if-no-files-found: error
+          overwrite: true
+
+  deploy-production:
+    name: Deploy Production
+    needs: build-test-deploy
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+
+    steps:
+      - name: Descargar imagen validada
+        uses: actions/download-artifact@v4
+        with:
+          name: production-image
+
+      - name: Cargar imagen Docker
+        run: docker load -i production-image.tar
+
+      - name: Iniciar sesion en Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Publicar imagen validada por commit
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/netops-infra-toolkit"
+
+          docker tag netops-infra-toolkit:latest "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+
+      - name: Desplegar en produccion simulada
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/netops-infra-toolkit:sha-$GITHUB_SHA"
+
+          docker pull "$IMAGE"
+
+          docker run --rm \
+            --name netops-production \
+            "$IMAGE" node scripts/acceptance.cjs
+
+          echo "DESPLIEGUE EN PRODUCCION SIMULADA EXITOSO"
+
+      - name: Publicar version estable
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/netops-infra-toolkit"
+
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+
+      - name: Cerrar sesion en Docker Hub
+        if: always()
+        run: docker logout
