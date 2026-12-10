@@ -1,21 +1,27 @@
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
+import { isValidResourceName } from '../validators/resource-name-validator';
 
 /**
  * Ejecuta un respaldo del directorio de datos de un servidor.
- *
- * NOTA: esta función concatena directamente parámetros de entrada dentro
- * de un comando de shell. Un análisis de seguridad de código estático
- * (SAST) debiera marcar esto como una vulnerabilidad de inyección de
- * comandos (OS Command Injection).
+ * Utiliza execFile para evitar la inyeccion de comandos.
  */
-export function runBackupScript(serverName: string, destinationPath: string): void {
-  const command = `tar -czf ${destinationPath}/${serverName}-backup.tar.gz /var/data/${serverName}`;
+export function runBackupScript(
+  serverName: string,
+  destinationPath: string
+): void {
+  if (!isValidResourceName(serverName)) {
+    throw new Error('Nombre de servidor invalido');
+  }
 
-  exec(command, (error, stdout, stderr) => {
+  const backupPath = `${destinationPath}/${serverName}-backup.tar.gz`;
+  const sourcePath = `/var/data/${serverName}`;
+
+  execFile('tar', ['-czf', backupPath, '--', sourcePath], (error, stdout) => {
     if (error) {
       console.error(`Error al respaldar ${serverName}: ${error.message}`);
       return;
     }
+
     console.log(stdout);
   });
 }
