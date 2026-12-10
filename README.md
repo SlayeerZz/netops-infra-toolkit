@@ -87,3 +87,54 @@ y mantiene las funcionalidades anteriores.
 
 La liberación definitiva de la versión 1.1.0 queda sujeta a la
 aprobación de los controles de calidad y seguridad del pipeline CI/CD.
+
+## Resultados finales de la EFT
+
+### Version estable 1.1.0
+
+- Version publicada mediante la etiqueta Git v1.1.0.
+- 41 de 41 pruebas unitarias aprobadas.
+- 100% de cobertura de codigo.
+- 4 de 4 pruebas de aceptacion aprobadas.
+- Quality Gate de SonarCloud aprobado.
+- Analisis de Snyk aprobado para el umbral alto y critico.
+- Despliegue exitoso en produccion simulada.
+
+### Seguridad implementada
+
+- Dependency Graph.
+- Dependabot Alerts y Security Updates.
+- Secret Scanning y Push Protection.
+- Analisis estatico mediante CodeQL.
+- Proteccion de la rama main mediante Rulesets.
+- Bloqueo de integracion ante comprobaciones fallidas.
+- Entorno production con aprobacion manual obligatoria.
+- Restriccion de despliegues exclusivamente desde main.
+
+### Riesgos residuales
+
+Dependabot detecta una vulnerabilidad moderada en glob
+(CVE-2026-144291), dependencia transitiva de las herramientas
+de pruebas Jest y ts-jest.
+
+Su actualizacion automatica presenta incompatibilidades.
+La alerta permanece abierta para una futura correccion.
+
+### Despliegue continuo
+
+El pipeline construye la imagen Docker, ejecuta las pruebas,
+valida los controles de calidad y seguridad y solicita una
+aprobacion manual antes del despliegue en produccion.
+
+El entorno de produccion es simulado mediante un contenedor
+temporal ejecutado en GitHub Actions.
+
+### Repositorio Docker Hub
+
+https://hub.docker.com/r/vichooozzz/netops-infra-toolkit
+
+Etiquetas utilizadas:
+
+- develop: imagen de desarrollo.
+- latest: imagen estable de produccion.
+- sha-COMMIT: identificacion de la imagen por commit.
