@@ -16,7 +16,7 @@ export function runBackupScript(
   const backupPath = `${destinationPath}/${serverName}-backup.tar.gz`;
   const sourcePath = `/var/data/${serverName}`;
 
-  execFile('tar', ['-czf', backupPath, '--', sourcePath], (error, stdout) => {
+  execFile('/usr/bin/tar', ['-czf', backupPath, '--', sourcePath], (error, stdout) => {
     if (error) {
       console.error(`Error al respaldar ${serverName}: ${error.message}`);
       return;

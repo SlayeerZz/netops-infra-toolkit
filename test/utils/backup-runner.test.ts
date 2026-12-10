@@ -38,7 +38,7 @@ describe('runBackupScript', () => {
     runBackupScript('server01', '/backups');
 
     expect(mockExecFile).toHaveBeenCalledWith(
-      'tar',
+      '/usr/bin/tar',
       [
         '-czf',
         '/backups/server01-backup.tar.gz',
