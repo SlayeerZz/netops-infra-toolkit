@@ -1,4 +1,3 @@
-
 name: CI/CD - NetOps Infra Toolkit
 
 on:
@@ -38,29 +37,25 @@ jobs:
           test -s coverage/lcov.info
 
       - name: Analisis SonarCloud y Quality Gate
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: Instalar Snyk CLI
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         uses: snyk/actions/setup@v1.0.0
 
       - name: Analisis estatico con Snyk Code
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: snyk code test --severity-threshold=high
 
       - name: Analisis de dependencias con Snyk
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: snyk test --dev --severity-threshold=high
 
       - name: Iniciar sesion en Docker Hub
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: success() && github.event_name == 'push'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -68,9 +63,20 @@ jobs:
           echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
 
       - name: Publicar imagen en Docker Hub
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: success() && github.event_name == 'push'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
-          docker tag netops-infra-toolkit:latest $DOCKERHUB_USERNAME/netops-infra-toolkit:latest
-          docker push $DOCKERHUB_USERNAME/netops-infra-toolkit:latest
+          IMAGE="$DOCKERHUB_USERNAME/netops-infra-toolkit"
+
+          if [ "$GITHUB_REF_NAME" = "develop" ]; then
+            TAG="develop"
+          else
+            TAG="latest"
+          fi
+
+          docker tag netops-infra-toolkit:latest "$IMAGE:$TAG"
+          docker tag netops-infra-toolkit:latest "$IMAGE:sha-$GITHUB_SHA"
+
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
